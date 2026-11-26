@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const execute = vi.fn()
+const createPool = vi.fn(() => ({ execute, getConnection: vi.fn(), query: vi.fn() }))
 const hash = vi.fn(async () => 'bcrypt-hash')
 
 vi.mock('mysql2/promise', () => ({
-  default: { createPool: () => ({ execute, getConnection: vi.fn(), query: vi.fn() }) },
+  default: { createPool },
 }))
 vi.mock('bcryptjs', () => ({ default: { hash } }))
 
@@ -16,13 +17,20 @@ describe('MySQL API handlers', () => {
     delete process.env.DB_USER
     delete process.env.DB_PASSWORD
     delete process.env.DB_NAME
+    delete process.env.TIDB_HOST
+    delete process.env.TIDB_PORT
+    delete process.env.TIDB_USER
+    delete process.env.TIDB_PASSWORD
+    delete process.env.TIDB_DATABASE
+    createPool.mockClear()
   })
 
   it('creates a student with a hash and server-assigned student role', async () => {
-    process.env.DB_HOST = 'db.test'
-    process.env.DB_USER = 'user'
-    process.env.DB_PASSWORD = 'password'
-    process.env.DB_NAME = 'nsuk_hostelhub'
+    process.env.TIDB_HOST = 'db.test'
+    process.env.TIDB_PORT = '4000'
+    process.env.TIDB_USER = 'user'
+    process.env.TIDB_PASSWORD = 'password'
+    process.env.TIDB_DATABASE = 'nsuk_hostelhub'
     execute.mockResolvedValueOnce([{ insertId: 7 }, []])
     const { POST: handler } = await import('../src/app/api/auth/register/route')
     const request = new Request('https://hostelhub.test/api/auth/register', {
@@ -35,6 +43,13 @@ describe('MySQL API handlers', () => {
     expect(execute.mock.calls[0][0]).toContain("'student'")
     expect(execute.mock.calls[0][1]).toContain('bcrypt-hash')
     expect(execute.mock.calls[0][1]).not.toContain('long-password-123')
+    expect(createPool).toHaveBeenCalledWith(expect.objectContaining({
+      host: 'db.test',
+      port: 4000,
+      user: 'user',
+      password: 'password',
+      database: 'nsuk_hostelhub',
+    }))
   })
 
   it('rejects mismatched confirmation without writing', async () => {
