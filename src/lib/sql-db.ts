@@ -3,15 +3,33 @@ import { createHash, randomBytes } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 
 let pool: Pool | undefined
-const required = ['DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME']
+const required = [
+  ['DB_HOST', 'TIDB_HOST'],
+  ['DB_USER', 'TIDB_USER'],
+  ['DB_PASSWORD', 'TIDB_PASSWORD'],
+  ['DB_NAME', 'TIDB_DATABASE'],
+] as const
+
+const configValue = (primary: string, tidbName: string) =>
+  process.env[primary] || process.env[tidbName]
 
 export function missingSqlConfiguration() {
-  return required.filter((key) => !process.env[key])
+  return required
+    .filter(([primary, tidbName]) => !configValue(primary, tidbName))
+    .map(([primary]) => primary)
 }
 
 export function databaseSetupMessage(error: unknown) {
   const missing = missingSqlConfiguration()
-  if (missing.length) return `Login service is not configured. Add ${missing.join(', ')} to the server environment, then restart or redeploy.`
+  if (missing.length) {
+    const alternatives: Record<string, string> = {
+      DB_HOST: 'DB_HOST or TIDB_HOST',
+      DB_USER: 'DB_USER or TIDB_USER',
+      DB_PASSWORD: 'DB_PASSWORD or TIDB_PASSWORD',
+      DB_NAME: 'DB_NAME or TIDB_DATABASE',
+    }
+    return `Login service is not configured. Add ${missing.map((key) => alternatives[key]).join(', ')} to the server environment, then restart or redeploy.`
+  }
 
   const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : ''
   const message = error instanceof Error ? error.message : ''
@@ -19,10 +37,10 @@ export function databaseSetupMessage(error: unknown) {
     return 'The MySQL database is reachable, but its schema is missing. Run migrations/001_create_hostelhub.sql against the configured database.'
   }
   if (code === 'ER_BAD_DB_ERROR') {
-    return 'The configured MySQL database was not found. Create DB_NAME or correct the DB_NAME setting, then run migrations/001_create_hostelhub.sql.'
+    return 'The configured MySQL database was not found. Correct DB_NAME or TIDB_DATABASE, then run migrations/001_create_hostelhub.sql.'
   }
   if (['ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'EHOSTUNREACH', 'CERT_HAS_EXPIRED', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE'].includes(code)) {
-    return 'MySQL could not be reached. Check the DB_HOST, DB_PORT and DB_SSL settings, provider TLS requirements, and network allowlist.'
+    return 'MySQL could not be reached. Check the DB_HOST/TIDB_HOST, DB_PORT/TIDB_PORT and DB_SSL settings, provider TLS requirements, and network allowlist.'
   }
   return 'The login database is unavailable. Check the server logs and confirm that MySQL is reachable and the schema migration has been applied.'
 }
@@ -46,12 +64,16 @@ export function sqlPool(): Pool {
   const missing = missingSqlConfiguration()
   if (missing.length) throw new Error(`Missing database configuration: ${missing.join(', ')}`)
   if (!pool) {
+    const host = configValue('DB_HOST', 'TIDB_HOST')
+    const user = configValue('DB_USER', 'TIDB_USER')
+    const password = configValue('DB_PASSWORD', 'TIDB_PASSWORD')
+    const database = configValue('DB_NAME', 'TIDB_DATABASE')
     pool = mysql.createPool({
-      host: process.env.DB_HOST,
-      port: Number(process.env.DB_PORT || 3306),
-      user: process.env.DB_USER,
-      password: process.env.DB_PASSWORD,
-      database: process.env.DB_NAME,
+      host,
+      port: Number(process.env.DB_PORT || process.env.TIDB_PORT || 3306),
+      user,
+      password,
+      database,
       waitForConnections: true,
       connectionLimit: Number(process.env.DB_POOL_SIZE || 3),
       queueLimit: 0,
