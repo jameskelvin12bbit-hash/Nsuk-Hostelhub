@@ -21,11 +21,10 @@ complaints. Student accounts, sessions, and complaints are stored in MySQL.
 - Administrators sign in at `/admin/login` and approve or reject applications
   from `/admin`. This is separate from the Payload admin workflow, which is not
   part of this SQL-backed deployment.
-- To create the first administrator, apply both SQL migrations, set the database
-  environment and a random 32+ character `ADMIN_SETUP_SECRET` in a trusted
-  interactive terminal, then run `pnpm create:admin "Hostel Administrator"
-  admin@example.edu`. The script prompts for the new admin password without
-  displaying it.
+- To create the first administrator, apply both SQL migrations, temporarily
+  add a random 32+ character `ADMIN_SETUP_SECRET` to Vercel Production, redeploy,
+  and visit `/admin/setup`. Remove the setup secret from Vercel after the
+  administrator account is created.
 
 ## Deploy
 

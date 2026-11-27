@@ -1,5 +1,6 @@
 'use server'
 
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { redirect } from 'next/navigation'
 import { currentUser, loginAppUser, logoutAppUser } from '@/lib/app-auth'
 import bcrypt from 'bcryptjs'
@@ -203,4 +204,47 @@ export async function reviewStaffApplication(formData: FormData) {
   )
   if (!('affectedRows' in result) || result.affectedRows !== 1) fail('/admin', 'That application is no longer pending.')
   redirect(`/admin?success=${approved ? 'Staff application approved.' : 'Staff application rejected.'}`)
+}
+
+export async function bootstrapFirstAdmin(formData: FormData) {
+  const fullName = text(formData, 'fullName', 160)
+  const email = text(formData, 'email', 254).toLowerCase()
+  const rawSetupSecret = formData.get('setupSecret')
+  const setupSecret = typeof rawSetupSecret === 'string' ? rawSetupSecret.slice(0, 256) : ''
+  const password = passwordValue(formData)
+  const confirmation = String(formData.get('passwordConfirmation') ?? '')
+  const configuredSecret = process.env.ADMIN_SETUP_SECRET ?? ''
+
+  if (configuredSecret.length < 32) fail('/admin/setup', 'Administrator setup is not configured. Add a 32-character ADMIN_SETUP_SECRET to the hosted environment.')
+  const suppliedHash = createHash('sha256').update(setupSecret).digest()
+  const configuredHash = createHash('sha256').update(configuredSecret).digest()
+  if (!timingSafeEqual(suppliedHash, configuredHash)) fail('/admin/setup', 'The setup key is incorrect.')
+  if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('/admin/setup', 'Enter your name and a valid email address.')
+  if (password.length < 12 || password.length > 128) fail('/admin/setup', 'Password must be 12–128 characters.')
+  if (password !== confirmation) fail('/admin/setup', 'Passwords do not match.')
+
+  const passwordHash = await bcrypt.hash(password, 12)
+  try {
+    await sqlTransaction(async (connection) => {
+      const [claimResult] = await connection.execute(
+        "INSERT IGNORE INTO schema_migrations (version) VALUES ('admin-bootstrap-complete')",
+      )
+      if (!('affectedRows' in claimResult) || claimResult.affectedRows !== 1) throw new Error('ADMIN_SETUP_CLOSED')
+      const [adminRows] = await connection.execute("SELECT id FROM users WHERE role = 'admin' LIMIT 1")
+      if ((adminRows as unknown[]).length) throw new Error('ADMIN_ALREADY_EXISTS')
+      await connection.execute(
+        `INSERT INTO users (full_name, registration_number, email, password_hash, role, is_active)
+         VALUES (?, NULL, ?, ?, 'admin', TRUE)`,
+        [fullName, email, passwordHash],
+      )
+    })
+  } catch (error) {
+    if (error instanceof Error && error.message === 'NEXT_REDIRECT') throw error
+    if (error instanceof Error && error.message === 'ADMIN_SETUP_CLOSED') fail('/admin/setup', 'Administrator setup has already been used.')
+    if (error instanceof Error && error.message === 'ADMIN_ALREADY_EXISTS') fail('/admin/setup', 'An administrator account already exists. Sign in instead.')
+    if (typeof error === 'object' && error && 'code' in error && error.code === 'ER_DUP_ENTRY') fail('/admin/setup', 'That email is already registered.')
+    console.error('[admin-bootstrap] Initial admin setup failed', error instanceof Error ? error.message : 'unknown failure')
+    fail('/admin/setup', 'Could not create the first administrator. Check the hosted database connection and migrations.')
+  }
+  redirect('/admin/login?created=true')
 }

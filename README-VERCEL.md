@@ -45,11 +45,12 @@ you use those environments:
 | `DB_SSL` | `true` |
 | `DB_POOL_SIZE` | `3` (default; increase only if needed and your database allows it) |
 | `NEXT_PUBLIC_SITE_URL` | The deployed site's public HTTPS URL, for example `https://hostel.example.edu` |
+| `ADMIN_SETUP_SECRET` | Temporary random secret, at least 32 characters, used only to create the first hosted administrator |
 
 Keep database credentials server-side: do not prefix them with `NEXT_PUBLIC_`.
-Do not add `ADMIN_SETUP_SECRET` to Vercel; it is only used by the one-time
-administrator setup command on an authorized workstation. After saving or changing
-Vercel environment variables, redeploy so the new deployment receives them.
+After saving or changing Vercel environment variables, redeploy so the new
+deployment receives them. Remove `ADMIN_SETUP_SECRET` and redeploy again after
+the first administrator has been created.
 
 ## 4. Check the deployment
 
@@ -64,24 +65,15 @@ application, admin approval/rejection, staff login, complaint submission, and
 staff complaint updates against the deployed site. Verify database backups and
 retention in the database provider.
 
-## Create the first administrator
+## Create the first hosted administrator
 
-Run this from a trusted workstation that has Node.js 24, project dependencies,
-network access to the database, and the production `DB_*` values configured in
-its local environment. Set a separate `ADMIN_SETUP_SECRET` in that workstation
-environment, then run:
-
-```bash
-pnpm create:admin "Hostel Administrator" admin@example.edu
-```
-
-The script requires `ADMIN_SETUP_SECRET` to be set in the authorized terminal
-and prompts for the new administrator password without echoing it. It refuses
-to overwrite an existing account. Keep this secret and password out of source
-control and Vercel client-visible settings.
-After the first admin signs in at `/admin/login`, staff can apply publicly at
-`/staff/register`; pending applicants cannot sign in until an admin approves
-them in the admin dashboard.
+Generate a random secret of at least 32 characters with `openssl rand -hex 32`
+and add it as `ADMIN_SETUP_SECRET` in the Vercel Production environment. Deploy
+the app, open `https://<your-site>/admin/setup`, enter that secret, and create
+the administrator account. The setup can be completed only once. Remove
+`ADMIN_SETUP_SECRET` from Vercel and redeploy after setup. Administrators then
+sign in at `/admin/login`; staff can apply publicly at `/staff/register`, and
+pending applicants cannot sign in until an admin approves them.
 
 ## Local development
 
