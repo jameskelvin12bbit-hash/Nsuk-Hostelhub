@@ -1,7 +1,5 @@
-CREATE DATABASE IF NOT EXISTS nsuk_hostelhub
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
-
+-- Create the nsuk_hostelhub database in your provider first. TiDB Cloud's SQL
+-- Editor runs against the selected database and does not accept CREATE DATABASE.
 USE nsuk_hostelhub;
 
 CREATE TABLE IF NOT EXISTS users (

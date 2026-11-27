@@ -32,7 +32,21 @@ export async function GET() {
          AND COLUMN_NAME IN ('role', 'staff_approval_status')`,
     )
     const columns = new Map((columnRows as Array<{ COLUMN_NAME: string; COLUMN_TYPE: string }>).map((column) => [column.COLUMN_NAME, column.COLUMN_TYPE]))
-    if (!columns.has('staff_approval_status') || !columns.get('role')?.includes("'admin'")) {
+    const [indexRows] = await sqlPool().query(
+      `SELECT INDEX_NAME FROM information_schema.statistics
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'
+         AND INDEX_NAME = 'idx_users_staff_approval' LIMIT 1`,
+    )
+    const [migrationRows] = await sqlPool().execute(
+      'SELECT version FROM schema_migrations WHERE version = ? LIMIT 1',
+      ['002_admin_and_staff_approval.sql'],
+    )
+    if (
+      !columns.has('staff_approval_status') ||
+      !columns.get('role')?.includes("'admin'") ||
+      !(indexRows as unknown[]).length ||
+      !(migrationRows as unknown[]).length
+    ) {
       return Response.json(
         { status: 'unavailable', database: 'schema-update-required', migration: 'migrations/002_admin_and_staff_approval.sql' },
         { status: 503, headers: { 'Cache-Control': 'no-store' } },

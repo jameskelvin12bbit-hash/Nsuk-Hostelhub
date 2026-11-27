@@ -13,12 +13,12 @@ that database. Keep the database in a region near the app's Vercel Function
 region (`iad1`, set in `vercel.json`). If you use Preview deployments, create a
 separate preview database so previews cannot change production data.
 
-Run `migrations/001_create_hostelhub.sql` against the database using the
-provider's SQL console or a trusted local MySQL client. Then run
-`migrations/002_admin_and_staff_approval.sql` to add the administrator role and
-staff application approval status. The second migration preserves existing
-student and staff rows. Database provisioning and migrations are separate:
-Vercel does not run SQL migrations during deployment.
+Create/select the `nsuk_hostelhub` database in TiDB Cloud first. In its SQL
+Editor, select that database and run `migrations/001_create_hostelhub.sql`,
+then `migrations/002_admin_and_staff_approval.sql`. Both migrations are safe to
+rerun; the second preserves existing student and staff rows and resumes if a
+previous attempt added only some schema objects. Database provisioning and
+migrations are separate: Vercel does not run SQL migrations during deployment.
 
 ## 2. Import the project into Vercel
 
@@ -37,17 +37,19 @@ you use those environments:
 
 | Name | Value |
 | --- | --- |
-| `DB_HOST` | MySQL provider's TLS hostname |
-| `DB_PORT` | Provider's MySQL port, usually `3306` |
-| `DB_USER` | App database username |
-| `DB_PASSWORD` | App database password |
-| `DB_NAME` | Database name |
+| `DB_HOST` or `TIDB_HOST` | MySQL provider's TLS hostname |
+| `DB_PORT` or `TIDB_PORT` | Provider's MySQL port (`4000` for TiDB Cloud) |
+| `DB_USER` or `TIDB_USER` | App database username |
+| `DB_PASSWORD` or `TIDB_PASSWORD` | App database password |
+| `DB_NAME` or `TIDB_DATABASE` | Database name |
 | `DB_SSL` | `true` |
 | `DB_POOL_SIZE` | `3` (default; increase only if needed and your database allows it) |
 | `NEXT_PUBLIC_SITE_URL` | The deployed site's public HTTPS URL, for example `https://hostel.example.edu` |
 | `ADMIN_SETUP_SECRET` | Temporary random secret, at least 32 characters, used only to create the first hosted administrator |
 
-Keep database credentials server-side: do not prefix them with `NEXT_PUBLIC_`.
+The app accepts either variable prefix, so the existing TiDB variables shown in
+Vercel can stay as `TIDB_*`. Keep database credentials server-side: do not
+prefix them with `NEXT_PUBLIC_`.
 After saving or changing Vercel environment variables, redeploy so the new
 deployment receives them. Remove `ADMIN_SETUP_SECRET` and redeploy again after
 the first administrator has been created.

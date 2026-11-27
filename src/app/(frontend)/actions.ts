@@ -243,8 +243,15 @@ export async function bootstrapFirstAdmin(formData: FormData) {
     if (error instanceof Error && error.message === 'ADMIN_SETUP_CLOSED') fail('/admin/setup', 'Administrator setup has already been used.')
     if (error instanceof Error && error.message === 'ADMIN_ALREADY_EXISTS') fail('/admin/setup', 'An administrator account already exists. Sign in instead.')
     if (typeof error === 'object' && error && 'code' in error && error.code === 'ER_DUP_ENTRY') fail('/admin/setup', 'That email is already registered.')
-    console.error('[admin-bootstrap] Initial admin setup failed', error instanceof Error ? error.message : 'unknown failure')
-    fail('/admin/setup', 'Could not create the first administrator. Check the hosted database connection and migrations.')
+    const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : 'UNKNOWN'
+    console.error('[admin-bootstrap] Initial admin setup failed', { code })
+    if (['ER_ACCESS_DENIED_ERROR', 'ER_TABLEACCESS_DENIED_ERROR'].includes(code)) {
+      fail('/admin/setup', 'The TiDB app user lacks permission to read/write users and schema_migrations. Update its database grants.')
+    }
+    if (['ER_NO_SUCH_TABLE', 'ER_BAD_FIELD_ERROR', 'ER_TRUNCATED_WRONG_VALUE_FOR_FIELD'].includes(code)) {
+      fail('/admin/setup', 'The database schema is incomplete. Rerun migrations 001 and 002 in TiDB Cloud SQL Editor.')
+    }
+    fail('/admin/setup', `Admin setup failed with database error ${code}. Check Vercel Function logs for the request.`)
   }
   redirect('/admin/login?created=true')
 }

@@ -8,7 +8,8 @@ complaints. Student accounts, sessions, and complaints are stored in MySQL.
 
 1. Create a development MySQL database and copy `.env.example` to `.env.local`.
 2. Set the database values in `.env.local` and apply
-   `migrations/001_create_hostelhub.sql` to that database.
+   `migrations/001_create_hostelhub.sql` and
+   `migrations/002_admin_and_staff_approval.sql` to that database.
 3. Install dependencies with `pnpm install` and start the app with `pnpm dev`.
 4. Check `http://localhost:3000/api/health` for database status.
 
