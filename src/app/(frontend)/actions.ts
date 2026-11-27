@@ -227,7 +227,8 @@ export async function bootstrapFirstAdmin(formData: FormData) {
   try {
     await sqlTransaction(async (connection) => {
       const [claimResult] = await connection.execute(
-        "INSERT IGNORE INTO schema_migrations (version) VALUES ('admin-bootstrap-complete')",
+        `INSERT INTO schema_migrations (version) VALUES ('admin-bootstrap-complete')
+         ON DUPLICATE KEY UPDATE version = VALUES(version)`,
       )
       if (!('affectedRows' in claimResult) || claimResult.affectedRows !== 1) throw new Error('ADMIN_SETUP_CLOSED')
       const [adminRows] = await connection.execute("SELECT id FROM users WHERE role = 'admin' LIMIT 1")

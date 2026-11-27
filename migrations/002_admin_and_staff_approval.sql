@@ -12,5 +12,6 @@ ALTER TABLE users
 ALTER TABLE users
   ADD KEY IF NOT EXISTS idx_users_staff_approval (role, staff_approval_status);
 
-INSERT IGNORE INTO schema_migrations (version)
-VALUES ('002_admin_and_staff_approval.sql');
+INSERT INTO schema_migrations (version)
+VALUES ('002_admin_and_staff_approval.sql')
+ON DUPLICATE KEY UPDATE version = VALUES(version);

@@ -76,4 +76,5 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
   PRIMARY KEY (version)
 ) ENGINE=InnoDB;
 
-INSERT IGNORE INTO schema_migrations (version) VALUES ('001_create_hostelhub.sql');
+INSERT INTO schema_migrations (version) VALUES ('001_create_hostelhub.sql')
+ON DUPLICATE KEY UPDATE version = VALUES(version);
