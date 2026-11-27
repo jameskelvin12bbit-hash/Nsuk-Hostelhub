@@ -22,9 +22,10 @@ complaints. Student accounts, sessions, and complaints are stored in MySQL.
   from `/admin`. This is separate from the Payload admin workflow, which is not
   part of this SQL-backed deployment.
 - To create the first administrator, apply both SQL migrations, set the database
-  environment and `ADMIN_SETUP_SECRET` in a trusted interactive terminal, then
-  run `pnpm create:admin "Hostel Administrator" admin@example.edu`. The script
-  prompts for the setup secret and new admin password without displaying them.
+  environment and a random 32+ character `ADMIN_SETUP_SECRET` in a trusted
+  interactive terminal, then run `pnpm create:admin "Hostel Administrator"
+  admin@example.edu`. The script prompts for the new admin password without
+  displaying it.
 
 ## Deploy
 

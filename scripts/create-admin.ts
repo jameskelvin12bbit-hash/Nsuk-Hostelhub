@@ -6,8 +6,8 @@ const fullName = fullNameArg?.trim().slice(0, 160)
 const email = emailArg?.trim().toLowerCase()
 const expectedSecret = process.env.ADMIN_SETUP_SECRET
 
-if (!expectedSecret) {
-  console.error('Denied: configure ADMIN_SETUP_SECRET in the authorized setup environment.')
+if (!expectedSecret || expectedSecret.length < 32) {
+  console.error('Denied: configure a 32+ character ADMIN_SETUP_SECRET in the authorized setup environment.')
   process.exit(1)
 }
 if (!fullName || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -60,8 +60,6 @@ async function readHidden(prompt: string): Promise<string> {
 
 const pool = sqlPool()
 try {
-  const setupSecret = await readHidden('Admin setup secret: ')
-  if (setupSecret !== expectedSecret) throw new Error('Denied: setup secret did not match.')
   const password = await readHidden('New admin password (12+ characters): ')
   if (password.length < 12 || password.length > 128) throw new Error('Password must be 12–128 characters.')
   const [existing] = await pool.execute('SELECT id FROM users WHERE email = ? LIMIT 1', [email])

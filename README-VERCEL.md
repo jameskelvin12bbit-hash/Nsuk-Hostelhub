@@ -75,9 +75,10 @@ environment, then run:
 pnpm create:admin "Hostel Administrator" admin@example.edu
 ```
 
-The script prompts for the setup secret and a new administrator password
-without echoing either. It refuses to overwrite an existing account. Keep this
-secret and password out of source control and Vercel client-visible settings.
+The script requires `ADMIN_SETUP_SECRET` to be set in the authorized terminal
+and prompts for the new administrator password without echoing it. It refuses
+to overwrite an existing account. Keep this secret and password out of source
+control and Vercel client-visible settings.
 After the first admin signs in at `/admin/login`, staff can apply publicly at
 `/staff/register`; pending applicants cannot sign in until an admin approves
 them in the admin dashboard.
