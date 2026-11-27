@@ -8,8 +8,6 @@
     "build": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" next build",
     "start": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" next start",
     "format": "oxfmt",
-    "create:staff": "tsx scripts/create-staff.ts",
-    "create:admin": "tsx scripts/create-admin.ts",
     "test": "vitest run",
     "test:sql": "vitest run tests/sql-api.test.ts"
   },
@@ -29,7 +27,6 @@
     "oxfmt": "^0.73.0",
     "postcss": "^8.5.0",
     "tailwindcss": "^4.0.0",
-    "tsx": "^4.20.6",
     "typescript": "6.0.3",
     "vitest": "^4.0.14"
   },

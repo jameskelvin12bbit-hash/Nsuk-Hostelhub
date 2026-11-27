@@ -7,10 +7,10 @@ ALTER TABLE users
 -- TiDB validates each ALTER against the schema at the start of that statement.
 -- Add the index separately, after the new column exists.
 ALTER TABLE users
-  ADD COLUMN staff_approval_status ENUM('pending', 'approved', 'rejected') NULL DEFAULT NULL AFTER is_active;
+  ADD COLUMN IF NOT EXISTS staff_approval_status ENUM('pending', 'approved', 'rejected') NULL DEFAULT NULL AFTER is_active;
 
 ALTER TABLE users
-  ADD KEY idx_users_staff_approval (role, staff_approval_status);
+  ADD KEY IF NOT EXISTS idx_users_staff_approval (role, staff_approval_status);
 
 INSERT IGNORE INTO schema_migrations (version)
 VALUES ('002_admin_and_staff_approval.sql');
