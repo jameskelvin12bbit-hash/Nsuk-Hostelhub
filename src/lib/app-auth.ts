@@ -14,11 +14,11 @@ export async function currentUser(): Promise<HostelUser | null> {
 export async function requireAppUser(roles?: string[]) {
   const user = await currentUser()
   if (!user) redirect('/login')
-  if (roles && !roles.includes(user.role)) redirect(user.role === 'staff' ? '/staff' : '/dashboard')
+  if (roles && !roles.includes(user.role)) redirect(user.role === 'admin' ? '/admin' : user.role === 'staff' ? '/staff' : '/dashboard')
   return user
 }
 
-export async function loginAppUser(email: string, password: string, portal: 'student' | 'staff' = 'student') {
+export async function loginAppUser(email: string, password: string, portal: 'student' | 'staff' | 'admin' = 'student') {
   const user = await authenticateSqlUser(email, password, portal)
   const token = await createSqlSession(user.id)
   const cookieStore = await cookies()

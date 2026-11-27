@@ -13,10 +13,12 @@ that database. Keep the database in a region near the app's Vercel Function
 region (`iad1`, set in `vercel.json`). If you use Preview deployments, create a
 separate preview database so previews cannot change production data.
 
-Run `migrations/001_create_hostelhub.sql` once against the database using the
-provider's SQL console or a trusted local MySQL client. The migration creates
-the app tables and is safe to re-run. Database provisioning and migration are
-separate: Vercel does not run SQL migrations during deployment.
+Run `migrations/001_create_hostelhub.sql` against the database using the
+provider's SQL console or a trusted local MySQL client. Then run
+`migrations/002_admin_and_staff_approval.sql` to add the administrator role and
+staff application approval status. The second migration preserves existing
+student and staff rows. Database provisioning and migrations are separate:
+Vercel does not run SQL migrations during deployment.
 
 ## 2. Import the project into Vercel
 
@@ -45,8 +47,8 @@ you use those environments:
 | `NEXT_PUBLIC_SITE_URL` | The deployed site's public HTTPS URL, for example `https://hostel.example.edu` |
 
 Keep database credentials server-side: do not prefix them with `NEXT_PUBLIC_`.
-Do not add `STAFF_SETUP_SECRET` to Vercel; it is only used by the one-time
-staff setup command on an authorized workstation. After saving or changing
+Do not add `ADMIN_SETUP_SECRET` to Vercel; it is only used by the one-time
+administrator setup command on an authorized workstation. After saving or changing
 Vercel environment variables, redeploy so the new deployment receives them.
 
 ## 4. Check the deployment
@@ -57,24 +59,28 @@ The endpoint returns a non-200 status and a safe diagnostic if configuration,
 connectivity, or schema is missing. Check Vercel Function logs for connection
 errors; never put secrets in logs or chat.
 
-Before inviting users, test student registration and login, complaint
-submission, and staff complaint updates against the deployed site. Verify
-database backups and retention in the database provider.
+Before inviting users, test student registration and login, public staff
+application, admin approval/rejection, staff login, complaint submission, and
+staff complaint updates against the deployed site. Verify database backups and
+retention in the database provider.
 
-## Create the first staff account
+## Create the first administrator
 
 Run this from a trusted workstation that has Node.js 24, project dependencies,
 network access to the database, and the production `DB_*` values configured in
-its local environment. Set a separate `STAFF_SETUP_SECRET` in that workstation
+its local environment. Set a separate `ADMIN_SETUP_SECRET` in that workstation
 environment, then run:
 
 ```bash
-pnpm create:staff "Hostel Manager" manager@example.edu
+pnpm create:admin "Hostel Administrator" admin@example.edu
 ```
 
-The script prompts for the setup secret and a new staff password without
-echoing either. It refuses to overwrite an existing account. Keep this secret
-and staff password out of source control and Vercel client-visible settings.
+The script prompts for the setup secret and a new administrator password
+without echoing either. It refuses to overwrite an existing account. Keep this
+secret and password out of source control and Vercel client-visible settings.
+After the first admin signs in at `/admin/login`, staff can apply publicly at
+`/staff/register`; pending applicants cannot sign in until an admin approves
+them in the admin dashboard.
 
 ## Local development
 
@@ -86,8 +92,9 @@ production database.
 ## Deployment boundaries
 
 - Authentication and complaints use the MySQL schema in `migrations/`.
-- Accommodation allocation and the previous Payload admin workflows are not
-  part of this SQL-backed deployment.
+- Accommodation allocation and the Payload Admin workflow are not part of this
+  SQL-backed deployment. The separate SQL-backed `/admin` portal is used only
+  to approve staff access applications.
 - The database is external to Vercel and must remain available independently
   for app login and complaint routes to work.
 - The app opens a small MySQL pool per warm server process. Confirm your chosen

@@ -12,9 +12,19 @@ complaints. Student accounts, sessions, and complaints are stored in MySQL.
 3. Install dependencies with `pnpm install` and start the app with `pnpm dev`.
 4. Check `http://localhost:3000/api/health` for database status.
 
-Use `pnpm create:staff "Hostel Manager" manager@example.edu` from a trusted
-terminal to create the first staff account. The command prompts for its setup
-secret and staff password without displaying them.
+## Student, staff, and administrator access
+
+- Students create accounts at `/register` and sign in at `/login`.
+- Staff apply publicly at `/staff/register`; each application is inactive until
+  an administrator approves it. Approved staff sign in at `/staff/login` and
+  manage complaints from `/staff` and `/staff/complaints`.
+- Administrators sign in at `/admin/login` and approve or reject applications
+  from `/admin`. This is separate from the Payload admin workflow, which is not
+  part of this SQL-backed deployment.
+- To create the first administrator, apply both SQL migrations, set the database
+  environment and `ADMIN_SETUP_SECRET` in a trusted interactive terminal, then
+  run `pnpm create:admin "Hostel Administrator" admin@example.edu`. The script
+  prompts for the setup secret and new admin password without displaying them.
 
 ## Deploy
 
@@ -35,6 +45,7 @@ hosts the Next.js application; MySQL must be provisioned separately.
 ## Current scope
 
 The active SQL schema covers users, sessions, complaints, and complaint
-updates. The earlier Payload accommodation allocation and administrator
-workflows are not included in this deployment. Password recovery and external
-email/SMS notifications are not configured.
+updates, staff applications, and administrator approvals. The earlier Payload
+accommodation allocation and Payload Admin workflows are not included in this
+deployment. Password recovery and external email/SMS notifications are not
+configured.

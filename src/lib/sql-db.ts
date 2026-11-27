@@ -51,8 +51,9 @@ export type HostelUser = {
   registration_number: string | null
   email: string
   password_hash?: string
-  role: 'student' | 'staff'
+  role: 'student' | 'staff' | 'admin'
   is_active: number | boolean
+  staff_approval_status?: 'pending' | 'approved' | 'rejected' | null
   phone?: string | null
   faculty?: string | null
   department?: string | null
@@ -137,12 +138,15 @@ export async function createSqlSession(userId: number) {
   return token
 }
 
-export async function authenticateSqlUser(email: string, password: string, role: 'student' | 'staff') {
+export async function authenticateSqlUser(email: string, password: string, role: 'student' | 'staff' | 'admin') {
   const [rows] = await sqlPool().execute(
-    'SELECT id, full_name, registration_number, email, password_hash, role, is_active, phone, faculty, department, academic_level, gender FROM users WHERE email = ? LIMIT 1',
+    'SELECT id, full_name, registration_number, email, password_hash, role, is_active, staff_approval_status, phone, faculty, department, academic_level, gender FROM users WHERE email = ? LIMIT 1',
     [email],
   )
   const user = (rows as Array<HostelUser & { password_hash: string }>)[0]
+  if (user && user.role === 'staff' && !user.is_active && user.staff_approval_status === 'pending' && role === 'staff' && await bcrypt.compare(password, user.password_hash)) {
+    throw new Error('Your staff account is awaiting administrator approval.')
+  }
   if (!user || !user.is_active || user.role !== role || !(await bcrypt.compare(password, user.password_hash))) {
     throw new Error('Invalid email or password for this portal.')
   }

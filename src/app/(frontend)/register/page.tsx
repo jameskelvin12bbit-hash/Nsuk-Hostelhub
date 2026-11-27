@@ -5,7 +5,7 @@ import { AuthCard } from '@/components/AuthCard'
 export default async function RegisterPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams
   return (
-    <AuthCard eyebrow="Student registration" title="Create your account" description="Create a student account using your NSUK registration details. Hostel staff accounts are provisioned separately." error={error}>
+    <AuthCard eyebrow="Student registration" title="Create your account" description="Create a student account using your NSUK registration details. Staff access applications use the separate staff portal and require administrator approval." error={error}>
       <form action={registerStudent} className="grid gap-5 sm:grid-cols-2">
         <div className="sm:col-span-2"><label htmlFor="fullName">Full name</label><input className="mt-2" id="fullName" name="fullName" autoComplete="name" maxLength={160} required /></div>
         <div><label htmlFor="registrationNumber">Student registration number</label><input className="mt-2 uppercase" id="registrationNumber" name="registrationNumber" autoComplete="off" maxLength={80} required /></div>

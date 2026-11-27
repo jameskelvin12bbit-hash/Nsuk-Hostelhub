@@ -9,6 +9,7 @@
     "start": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" next start",
     "format": "oxfmt",
     "create:staff": "tsx scripts/create-staff.ts",
+    "create:admin": "tsx scripts/create-admin.ts",
     "test": "vitest run",
     "test:sql": "vitest run tests/sql-api.test.ts"
   },

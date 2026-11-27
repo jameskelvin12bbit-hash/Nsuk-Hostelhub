@@ -71,8 +71,8 @@ try {
   } else {
     const passwordHash = await bcrypt.hash(password, 12)
     await pool.execute(
-      `INSERT INTO users (full_name, registration_number, email, password_hash, role, is_active)
-       VALUES (?, NULL, ?, ?, 'staff', TRUE)`,
+      `INSERT INTO users (full_name, registration_number, email, password_hash, role, is_active, staff_approval_status)
+       VALUES (?, NULL, ?, ?, 'staff', TRUE, 'approved')`,
       [fullName, email, passwordHash],
     )
     console.log(`Authorized staff account created for ${email}.`)

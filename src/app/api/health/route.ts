@@ -26,6 +26,18 @@ export async function GET() {
         { status: 503, headers: { 'Cache-Control': 'no-store' } },
       )
     }
+    const [columnRows] = await sqlPool().query(
+      `SELECT COLUMN_NAME, COLUMN_TYPE FROM information_schema.columns
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'
+         AND COLUMN_NAME IN ('role', 'staff_approval_status')`,
+    )
+    const columns = new Map((columnRows as Array<{ COLUMN_NAME: string; COLUMN_TYPE: string }>).map((column) => [column.COLUMN_NAME, column.COLUMN_TYPE]))
+    if (!columns.has('staff_approval_status') || !columns.get('role')?.includes("'admin'")) {
+      return Response.json(
+        { status: 'unavailable', database: 'schema-update-required', migration: 'migrations/002_admin_and_staff_approval.sql' },
+        { status: 503, headers: { 'Cache-Control': 'no-store' } },
+      )
+    }
     return Response.json({ status: 'ok', database: 'connected' }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : 'UNKNOWN'

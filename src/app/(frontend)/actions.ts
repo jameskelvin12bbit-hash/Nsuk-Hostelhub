@@ -61,29 +61,35 @@ export async function registerStudent(formData: FormData) {
 export async function login(formData: FormData) {
   const email = text(formData, 'email', 160).toLowerCase()
   const password = passwordValue(formData)
-  const portal = text(formData, 'portal', 20) === 'staff' ? 'staff' : 'student'
-  const requestedDestination = text(formData, 'destination', 80)
-  const destination = ['/dashboard', '/staff'].includes(requestedDestination) ? requestedDestination : '/dashboard'
-  if (!email || !password) fail('/login', 'Enter your email and password.')
+  const requestedPortal = text(formData, 'portal', 20)
+  const portal = requestedPortal === 'staff' || requestedPortal === 'admin' ? requestedPortal : 'student'
+  const destinations = { student: '/dashboard', staff: '/staff', admin: '/admin' }
+  const destination = destinations[portal]
+  if (!email || !password) fail(portal === 'admin' ? '/admin/login' : portal === 'staff' ? '/staff/login' : '/login', 'Enter your email and password.')
   let user: Awaited<ReturnType<typeof loginAppUser>> | null = null
   try {
     user = await loginAppUser(email, password, portal)
   } catch (error) {
     if (error instanceof Error && error.message === 'NEXT_REDIRECT') throw error
-    const loginPath = portal === 'staff' ? '/staff/login' : '/login'
+    const loginPath = portal === 'admin' ? '/admin/login' : portal === 'staff' ? '/staff/login' : '/login'
     const invalidCredentials = error instanceof Error && /invalid email or password/i.test(error.message)
-    if (!invalidCredentials) {
+    const pendingApproval = error instanceof Error && /awaiting administrator approval/i.test(error.message)
+    if (!invalidCredentials && !pendingApproval) {
       const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : 'UNKNOWN'
       console.error('[auth-login] Database sign-in failed', { code })
     }
-    const message = invalidCredentials ? 'Invalid email or password.' : databaseSetupMessage(error)
+    const message = pendingApproval ? error.message : invalidCredentials ? 'Invalid email or password.' : databaseSetupMessage(error)
     fail(loginPath, message)
   }
-  if (!user) return fail(portal === 'staff' ? '/staff/login' : '/login', 'Invalid email or password.')
+  if (!user) return fail(portal === 'admin' ? '/admin/login' : portal === 'staff' ? '/staff/login' : '/login', 'Invalid email or password.')
   const role = user.role
   if (destination === '/staff' && role !== 'staff') {
     await logoutAppUser()
     fail('/staff/login', 'This account does not have staff access.')
+  }
+  if (destination === '/admin' && role !== 'admin') {
+    await logoutAppUser()
+    fail('/admin/login', 'This account does not have administrator access.')
   }
   if (destination === '/dashboard' && role !== 'student') {
     await logoutAppUser()
@@ -155,4 +161,46 @@ export async function updateComplaint(formData: FormData) {
     fail('/staff/complaints', error instanceof Error && error.message === 'Complaint not found.' ? error.message : 'Could not save complaint update.')
   })
   redirect('/staff/complaints?success=Complaint updated.')
+}
+
+export async function registerStaffApplication(formData: FormData) {
+  const fullName = text(formData, 'fullName', 160)
+  const email = text(formData, 'email', 254).toLowerCase()
+  const password = passwordValue(formData)
+  const confirmation = String(formData.get('passwordConfirmation') ?? '')
+  if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('/staff/register', 'Enter your full name and a valid email address.')
+  if (password.length < 10 || password.length > 128) fail('/staff/register', 'Password must be 10–128 characters.')
+  if (password !== confirmation) fail('/staff/register', 'Passwords do not match.')
+  try {
+    const hash = await bcrypt.hash(password, 12)
+    await sqlPool().execute(
+      `INSERT INTO users (full_name, registration_number, email, password_hash, role, is_active, staff_approval_status)
+       VALUES (?, NULL, ?, ?, 'staff', FALSE, 'pending')`,
+      [fullName, email, hash],
+    )
+  } catch (error) {
+    if (error instanceof Error && error.message === 'NEXT_REDIRECT') throw error
+    if (typeof error === 'object' && error && 'code' in error && error.code === 'ER_DUP_ENTRY') {
+      fail('/staff/register', 'That email is already registered. Contact an administrator if you already applied.')
+    }
+    console.error('[staff-application] Application could not be saved', error instanceof Error ? error.message : 'unknown failure')
+    fail('/staff/register', 'Unable to submit your application right now. Please try again later.')
+  }
+  redirect('/staff/register?submitted=true')
+}
+
+export async function reviewStaffApplication(formData: FormData) {
+  const admin = await currentUser()
+  if (!admin || admin.role !== 'admin') fail('/admin/login', 'Administrator access is required.')
+  const id = Number(text(formData, 'userId', 16))
+  const decision = text(formData, 'decision', 20)
+  if (!Number.isSafeInteger(id) || id < 1 || !['approve', 'reject'].includes(decision)) fail('/admin', 'Choose a valid staff application and decision.')
+  const approved = decision === 'approve'
+  const [result] = await sqlPool().execute(
+    `UPDATE users SET staff_approval_status = ?, is_active = ?
+     WHERE id = ? AND role = 'staff' AND staff_approval_status = 'pending'`,
+    [approved ? 'approved' : 'rejected', approved, id],
+  )
+  if (!('affectedRows' in result) || result.affectedRows !== 1) fail('/admin', 'That application is no longer pending.')
+  redirect(`/admin?success=${approved ? 'Staff application approved.' : 'Staff application rejected.'}`)
 }

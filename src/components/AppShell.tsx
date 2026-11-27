@@ -9,6 +9,7 @@ const studentLinks = [
   ['/complaints', 'My complaints'],
   ['/profile', 'Profile'],
 ] as const
+const adminLinks = [['/admin', 'Staff approvals']] as const
 
 export function AppShell({
   children,
@@ -17,12 +18,12 @@ export function AppShell({
 }: {
   children: ReactNode
   user: { fullName?: string | null; role?: string | null }
-  area?: 'student' | 'staff'
+  area?: 'student' | 'staff' | 'admin'
 }) {
   const links =
     area === 'staff'
       ? ([['/staff', 'Staff overview'], ['/staff/complaints', 'Assigned complaints']] as const)
-      : studentLinks
+      : area === 'admin' ? adminLinks : studentLinks
   return (
     <div className="min-h-screen bg-stone-50 md:grid md:grid-cols-[260px_1fr]">
       <aside className="bg-emerald-950 px-5 py-6 text-white md:min-h-screen">
